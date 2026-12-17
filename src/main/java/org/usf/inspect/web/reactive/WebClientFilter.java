@@ -53,7 +53,7 @@ public final class WebClientFilter implements ExchangeFilterFunction {
 	static ClientResponse response(AsyncHttpConnectionLifecycleTracer trc, ClientResponse reponse, AtomicInteger stt) {
 		try {
 			var cpt = new DataBufferCaptor(trc);
-			return reponse.mutate().body(f-> cpt.handle(f, reponse.statusCode().isError())
+			return reponse.mutate().body(f-> cpt.handle(f, reponse.statusCode().isError()) //Whether this status code is in the Client or Server Error class
 					.doOnSubscribe(s-> stt.compareAndSet(WAITING, STREAMING))
 					.doFinally(s-> complete(trc, cpt, stt)))
 					.build();

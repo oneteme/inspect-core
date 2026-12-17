@@ -31,31 +31,28 @@ final class DataBufferCaptor implements StreamCaptor {
 	private long size;
 	private Throwable throwable;
 
+	private volatile boolean complete = false;
+
 	Flux<DataBuffer> handle(Flux<DataBuffer> flux, boolean readContent) {
 		if(readContent) {
 			bufferStream = new ByteArrayOutputStream(MAX_BYTES_TO_CAPTURE);
 		}
-		return flux.doOnSubscribe(s-> listener.onTransmissionStart())
+		return flux.doOnSubscribe(s-> start())
 		.doOnNext(this::onBuffer)
-		.doOnError(e-> throwable = e)
-		.doOnCancel(()-> throwable = new CancellationException("cancelled"))
-		.doFinally(v-> {
-			if(nonNull(bufferStream) && isNull(bytes)) {
-				bytes = bufferStream.toByteArray();
-			}
-			listener.onTransmissionEnd();
-		});
+		.doOnError(this::end)
+		.doOnCancel(()-> end(new CancellationException("cancelled")))
+		.doOnComplete(()-> end(null));
 	}
 	
 	void onBuffer(DataBuffer db) {
 		var readable = db.readableByteCount();
-		size += readable;
+		size += readable; //can be called multiple times if the buffer is split into several chunks
 		if(nonNull(bufferStream) && readable > 0) {
 			var remaining = MAX_BYTES_TO_CAPTURE - bufferStream.size();
 			if(remaining > 0) {
-				try {
+				try(var it=db.readableByteBuffers()) {
 					int remainingToRead = min(readable, remaining);
-					for(var it=db.readableByteBuffers(); it.hasNext() && remainingToRead>0;) {
+					while(it.hasNext() && remainingToRead>0) {
 						var slice = it.next().duplicate(); //duplicate to avoid changing the position of the original buffer
 						int count = min(slice.remaining(), remainingToRead);
 						if (count > 0) {
@@ -72,6 +69,33 @@ final class DataBufferCaptor implements StreamCaptor {
 					REPORTER.error("DataBufferCaptor.onBuffer: failed to capture buffer", e);
 					this.bufferStream = null; // stop capturing, keep counting
 				}
+			}
+		}
+	}
+	
+	void start() {
+		if(!complete) {
+			try {
+				listener.onTransmissionStart();
+			}
+			catch (Exception e) {
+				REPORTER.error("DataBufferCaptor.start: failed to capture buffer", e);
+			}
+		}
+	}
+	
+	void end(Throwable t) {
+		if(!complete) {
+			complete = true;
+			try {
+				throwable = t;
+				if(nonNull(bufferStream) && isNull(bytes)) {
+					bytes = bufferStream.toByteArray();
+				}
+				listener.onTransmissionEnd();
+			}
+			catch (Exception e) {
+				REPORTER.error("DataBufferCaptor.end: failed to capture buffer", e);
 			}
 		}
 	}

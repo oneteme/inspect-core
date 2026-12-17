@@ -3,13 +3,14 @@ package org.usf.inspect.reactor;
 import static java.util.Objects.isNull;
 import static java.util.Objects.nonNull;
 import static org.usf.inspect.core.Constants.REPORTER;
-import static org.usf.inspect.core.SessionContextManager.activeContext;
 import static org.usf.inspect.core.SessionContextManager.contextPropagator;
+import static org.usf.inspect.core.SessionContextManager.isActiveContext;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 
 import org.reactivestreams.Subscription;
 import org.usf.inspect.core.SessionContext;
+import org.usf.inspect.core.SessionContextManager;
 
 import reactor.core.CoreSubscriber;
 import reactor.core.Scannable;
@@ -49,8 +50,8 @@ public final class CoreSubscriberProxy<T> implements CoreSubscriber<T>, Subscrip
 		if(nonNull(ctx)) {
 			return new CoreSubscriberProxy<>(sub, ctx, false); //upstream of a root
 		}
-		ctx = activeContext();
-		return nonNull(ctx) ? new CoreSubscriberProxy<>(sub, ctx, true) : sub;
+		ctx = SessionContextManager.currentContext();
+		return isActiveContext(ctx) ? new CoreSubscriberProxy<>(sub, ctx, true) : sub;
 	}
 
 	@Override

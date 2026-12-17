@@ -12,7 +12,7 @@ import static org.usf.inspect.SessionEventMask.LDAP;
 import static org.usf.inspect.SessionEventMask.LOCAL;
 import static org.usf.inspect.SessionEventMask.REST;
 import static org.usf.inspect.SessionEventMask.SMTP;
-import static org.usf.inspect.core.Constants.DISPATCHER_THREAD_NAME;
+import static org.usf.inspect.core.Constants.INSPECT_THREAD_PREFIX;
 import static org.usf.inspect.core.Constants.REPORTER;
 
 import java.time.Instant;
@@ -43,16 +43,16 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class SessionContextManager {
 
-	private static final ThreadLocal<SessionContext> localContext = new ThreadLocal<>(); //replaceable ScopedValue in Java 21+
+	private static final ThreadLocal<SessionContext> localContext = new ThreadLocal<>(); //replaceable ScopedValue in Java 25 
 	private static SessionContext startupContext; //avoid ThreadLocal for startup context
     
-	private static final ContextPropagator EMPTY_CONTEXT_PROPAGATOR = ()->{};
+	private static final ContextPropagator NO_CONTEXT_PROPAGATOR = ()->{};
 	
 	public static ContextPropagator contextPropagator(SessionContext ctx, boolean updateThreadCount, String action) {
 		if(!assertActiveContext(ctx, action)) {
-			return EMPTY_CONTEXT_PROPAGATOR;
+			return NO_CONTEXT_PROPAGATOR;
 		}
-    	var prv = activeContext();
+    	var prv = currentContext();
     	if(ctx != prv) {
     		localContext.set(ctx);
 		}
@@ -73,14 +73,14 @@ public final class SessionContextManager {
     		}
     	};
     }
-
-	public static SessionContext activeContext() {
+	
+	public static SessionContext currentContext() {
 		var ctx = localContext.get();
 		if(isNull(ctx)) {
-			ctx = startupContext;
-		}
-		if(nonNull(ctx) && ctx.isFullyCompleted()) {
-			ctx = null;
+			var tn = threadName();
+			if(nonNull(startupContext) && (isNull(startupContext.getSession().getEnd()) || "main".equals(tn))) {
+				ctx = startupContext;
+			}
 		}
 		return ctx;
 	}
@@ -137,7 +137,7 @@ public final class SessionContextManager {
 				REPORTER.warn("SessionContextManager.clearContext: startup context is null");
 			}
 			else if(ctx.getSession() == session) {
-				startupContext = null;
+//				startupContext = null //keep startup context for main thread
 				return ctx;
 			}
 			else {
@@ -215,7 +215,7 @@ public final class SessionContextManager {
 	}
 	
 	static UUID requireSessionIdFor(SessionEventMask mask, String action) {
-		var ctx = activeContext();
+		var ctx = currentContext();
 		if(assertActiveContext(ctx, action)) {
 			ctx.updateEventsMask(mask);
 			return ctx.getSession().getId();
@@ -226,18 +226,20 @@ public final class SessionContextManager {
 	public static UUID nextId() {
 		return randomUUID();
 	}
+
+	public static boolean isActiveContext(SessionContext ctx) {
+		return nonNull(ctx) && (ctx.isStartup() || !ctx.isFullyCompleted());
+	}
 	
 	static boolean assertActiveContext(SessionContext ctx, String action) {
-		if(isNull(ctx)) {
-			if(!threadName().startsWith(DISPATCHER_THREAD_NAME)) { //avoid report on publisher thread
-				REPORTER.warn("{}: session context is null", action);
+		if(nonNull(ctx)) {
+			if(ctx.isStartup() || !ctx.isFullyCompleted()) {
+				return true;
 			}
-		}
-		else if(ctx.isFullyCompleted()) {
 			REPORTER.warn("{}: session context is already completed", action);
 		}
-		else {
-			return true;
+		else if(!threadName().startsWith(INSPECT_THREAD_PREFIX)) { //avoid report on inspect thread
+			REPORTER.warn("{}: session context is null", action);
 		}
 		return false;
 	}

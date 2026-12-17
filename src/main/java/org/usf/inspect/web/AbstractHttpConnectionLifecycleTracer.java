@@ -108,10 +108,6 @@ public abstract class AbstractHttpConnectionLifecycleTracer extends ConnectionLi
 		}
 	}
 	
-	<R> StageBuilder<R> stageBuilder(HttpAction action){
-		return (s,e,o,t)-> createStage(action, s, e);
-	}
-	
 	protected HttpRequestStage createStage(HttpAction action, Instant start, Instant end) {
 		var stg = new HttpRequestStage(getUpdate().getId(), getStageCounter().incrementAndGet());
 		stg.setName(action.name());

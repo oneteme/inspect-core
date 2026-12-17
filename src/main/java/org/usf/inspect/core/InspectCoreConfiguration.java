@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.UUID;
 
 import org.springframework.beans.BeansException;
+import org.springframework.beans.factory.SmartInitializingSingleton;
 import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
@@ -69,6 +70,45 @@ public class InspectCoreConfiguration {
 		//create startup session immediately after configuring hub, before any other bean is created
 		this.tracer = mainSessionTracer(startup, STARTUP, sgn-> sgn.setName("main"));
 	}
+		
+	@Bean
+    public SmartInitializingSingleton instanceEnvironmentDispatcher(InspectConfiguration config, ApplicationPropertiesProvider provider, ServletContext servletContext) {
+		return ()-> {
+			var upd = tracer.getUpdate();
+			if(assertActiveTracer(tracer, "InspectConfiguration.initializeOnFailure")) {
+				try {
+					var instance = newInstanceEnvironment(upd.getId(), startup, config.getProperties(), provider, servletContext);
+					hub().dispatch(instance);
+				} catch (TraceDispatchException e) {
+					throw new IllegalStateException("cannot dispatch instance environment", e);
+				}
+			}
+			else {
+				throw new IllegalStateException("cannot dispatch instance environment, no active tracer");
+			}
+		};
+    }
+
+    @Bean //do not use @EventListener, because it is not called on failure
+    ApplicationListener<SpringApplicationEvent> initializeOnFailure() {
+    	return evt-> {
+    		if(evt instanceof ApplicationFailedEvent e) {
+    			onApplicationEvent(e, e.getException());
+    		}
+    		else if(evt instanceof ApplicationReadyEvent e) {
+				onApplicationEvent(e, null);
+			}
+    	};
+	}
+    
+    void onApplicationEvent(SpringApplicationEvent event, Throwable e) {
+    	if(assertActiveTracer(tracer, "InspectConfiguration.onSpringApplicationEvent")) {
+			tracer.map((t,o)-> {
+				var lct = formatLocation(event.getSpringApplication().getMainApplicationClass().getName(), "main");
+				((MainSessionUpdate)t).setLocation(lct);
+			}).safeHandle(null, ofEpochMilli(event.getTimestamp()), null, e);
+		}
+    }
 	
     @Bean
     @ConditionalOnProperty(name = ANNOTATION_ENABLED, havingValue = "true", matchIfMissing = true)
@@ -88,28 +128,6 @@ public class InspectCoreConfiguration {
     			//see also SimpleAsyncTaskExecutor & AsyncSupportConfigurer(CallableProcessingInterceptor, DeferredResultProcessingInterceptor)
     			return bean;
     		}
-		};
-    }
-    
-    @Bean
-    ApplicationListener<SpringApplicationEvent> appEventListener(InspectConfiguration config, ApplicationPropertiesProvider provider, ServletContext servletContext) {
-    	var upd = tracer.getUpdate();
-    	var instance = newInstanceEnvironment(upd.getId(), startup, config.getProperties(), provider, servletContext);
-		try {
-			hub().dispatch(instance);
-		} catch (TraceDispatchException e) {
-			throw new IllegalStateException("cannot dispatch instance environment", e);
-		}
-		return e-> {
-			if(e instanceof ApplicationReadyEvent || e instanceof ApplicationFailedEvent) {
-				if(assertActiveTracer(tracer, "InspectConfiguration.appEventListener")) {
-					var exp = e instanceof ApplicationFailedEvent f ? f.getException() : null;
-					tracer.map((t,o)-> {
-						var lct = formatLocation(e.getSpringApplication().getMainApplicationClass().getName(), "main");
-						((MainSessionUpdate)t).setLocation(lct);
-					}).safeHandle(null, ofEpochMilli(e.getTimestamp()), null, exp);
-				}
-			}
 		};
     }
     

@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.usf.inspect.core.SessionContextManager.activeContext;
+import static org.usf.inspect.core.SessionContextManager.currentContext;
 import static org.usf.inspect.core.SessionContextManager.clearContext;
 import static org.usf.inspect.core.SessionContextManager.setActiveContext;
 import static org.usf.inspect.util.StreamProxy.parallel;
@@ -55,7 +55,7 @@ class StreamProxyTest {
 		var tn = currentThread().getName();
 		var sess = createParallelStream(100)
 		.filter(not(v-> currentThread().getName().equals(tn))) //must invoke tryAdvance on another thread
-		.findAny().map(v-> activeContext());
+		.findAny().map(v-> currentContext());
 		assertTrue(sess.isPresent(), "Session should be present");
 		assertEquals(session, sess.get().getSession(), "Session should be the same as the one before processing the stream");
 	}
@@ -64,7 +64,7 @@ class StreamProxyTest {
 	void testParallel_forEachRemaining() {
 		var map = new ConcurrentHashMap<String, AbstractSessionUpdate>();
 		createParallelStream(100)
-		.forEach(v-> map.computeIfAbsent(currentThread().getName(), k-> ofNullable(activeContext()).map(SessionContext::getSession).orElse(null))); //must invoke forEachRemaining on another thread
+		.forEach(v-> map.computeIfAbsent(currentThread().getName(), k-> ofNullable(currentContext()).map(SessionContext::getSession).orElse(null))); //must invoke forEachRemaining on another thread
 		assertTrue(map.size() > 1, "Should have more than one thread");
 		map.values().forEach(sess-> assertEquals(session, sess, "Session should be the same as the one before processing the stream"));
 	}

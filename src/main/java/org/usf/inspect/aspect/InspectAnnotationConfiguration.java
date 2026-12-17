@@ -21,7 +21,8 @@ import static org.usf.inspect.core.ExecutionTracer.localRequestTracer;
 import static org.usf.inspect.core.ExecutionTracer.mainSessionTracer;
 import static org.usf.inspect.core.InspectConfiguration.getConfiguration;
 import static org.usf.inspect.core.InspectExecutor.call;
-import static org.usf.inspect.core.SessionContextManager.activeContext;
+import static org.usf.inspect.core.SessionContextManager.currentContext;
+import static org.usf.inspect.core.SessionContextManager.isActiveContext;
 import static org.usf.inspect.core.SpelEvaluator.evalMethodExpression;
 
 import java.lang.annotation.Annotation;
@@ -94,14 +95,14 @@ public class InspectAnnotationConfiguration implements Ordered {
 		if(ignoreTraceable) {
 			return point.proceed();
 		}
-		var ctx = activeContext();
-		return isNull(ctx) 
-			? aroundExecution(point) 
-			: call(point::proceed, localRequestTracer(systemUTC().instant(), EXEC, sgn->{
+		var ctx = currentContext();
+		return isActiveContext(ctx)
+			? call(point::proceed, localRequestTracer(systemUTC().instant(), EXEC, sgn->{
 				var mth = targetMethod(point);
 				sgn.setName(resolveStageName(mth, point.getTarget(), point.getArgs()));
 				sgn.setLocation(locationFrom(mth));
-			}));
+			}))
+			: aroundExecution(point);
 	}
 	
 	@Around("@annotation(org.springframework.scheduling.annotation.Scheduled) "
@@ -110,7 +111,7 @@ public class InspectAnnotationConfiguration implements Ordered {
 		if(ignoreSchedule) {
 			return point.proceed();
 		}
-		var ctx = activeContext();
+		var ctx = currentContext();
 		if(nonNull(ctx) && !ctx.isFullyCompleted() && !ctx.isStartup()) { //startup context may still be active on early scheduled jobs
 			REPORTER.warn("InspectAnnotationConfiguration.aroundSchedule: active session context found, but not completed");
 		}

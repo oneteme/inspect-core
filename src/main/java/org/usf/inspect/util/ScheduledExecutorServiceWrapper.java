@@ -15,7 +15,6 @@ import static org.usf.inspect.core.ExecutionTracer.mainSessionTracer;
 import static org.usf.inspect.core.InspectConfiguration.getConfiguration;
 import static org.usf.inspect.core.InspectExecutor.call;
 import static org.usf.inspect.core.InspectExecutor.exec;
-import static org.usf.inspect.core.SessionContextManager.activeContext;
 
 import java.lang.StackWalker.StackFrame;
 import java.util.concurrent.Callable;
@@ -25,7 +24,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.usf.inspect.core.ExecutionTracer;
-import org.usf.inspect.core.SessionContext;
 
 /**
  * 
@@ -75,26 +73,21 @@ public class ScheduledExecutorServiceWrapper extends ExecutorServiceWrapper impl
 	
 	static Runnable wrapAndTraceRunnable(Runnable task) {
 		var cnt = new AtomicLong();
-		var ctx = activeContext();
 		var frm = upperStackFrame(ScheduledExecutorServiceWrapper.class);
-		return ()-> exec(task::run, scheduleSessionTracer(cnt, ctx, frm));
+		return ()-> exec(task::run, scheduleSessionTracer(cnt, frm));
 	}
 	
 	static <T> Callable<T> wrapAndTraceCallable(Callable<T> task){
 		var cnt = new AtomicLong();
-		var ctx = activeContext();
 		var frm = upperStackFrame(ScheduledExecutorServiceWrapper.class);
-		return ()-> call(task::call, scheduleSessionTracer(cnt, ctx, frm));
+		return ()-> call(task::call, scheduleSessionTracer(cnt, frm));
 	}
 	
-	static <T> ExecutionTracer<T> scheduleSessionTracer(AtomicLong counter, SessionContext ctx, StackFrame frame){
+	static <T> ExecutionTracer<T> scheduleSessionTracer(AtomicLong counter, StackFrame frame){
 		return mainSessionTracer(systemUTC().instant(), SCHEDULE, sgn-> {
 			if(nonNull(frame)) {
 				sgn.setName(frame.getMethodName() + "#schedule_" + counter.incrementAndGet());
 				sgn.setLocation(formatLocation(frame.getClassName(), frame.getMethodName()));
-			}
-			if(nonNull(ctx)) {
-				sgn.setParentId(ctx.getSession().getId());
 			}
 		});
 	}

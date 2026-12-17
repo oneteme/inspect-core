@@ -10,6 +10,7 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.usf.inspect.DispatchState.DISABLE;
 import static org.usf.inspect.core.Constants.DISPATCHER_THREAD_NAME;
 import static org.usf.inspect.core.Constants.REPORTER;
+import static org.usf.inspect.core.Constants.SHUTDOWN_THREAD_NAME;
 import static org.usf.inspect.util.ScheduledExecutorServiceWrapper.wrap;
 
 import java.util.Collection;
@@ -83,7 +84,7 @@ public class TraceDispatcherHub implements TraceHub {
 			this.executor = debugMode ? wrap(schc, true) : schc;
 			log.info("◴ scheduling trace dispatching every {} seconds, queue capacity = {}", delay, max);
 			this.executor.scheduleWithFixedDelay(this::schedule, delay, delay, SECONDS);
-			getRuntime().addShutdownHook(new Thread(this::shutdown, "shutdown-hook"));
+			getRuntime().addShutdownHook(new Thread(this::shutdown, SHUTDOWN_THREAD_NAME));
 		}
 		else {
 			REPORTER.warn("TraceDispatcherHub.configure: cannot reconfigure hub while scheduling");

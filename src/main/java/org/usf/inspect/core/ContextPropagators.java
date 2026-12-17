@@ -1,8 +1,8 @@
 package org.usf.inspect.core;
 
-import static java.util.Objects.isNull;
-import static org.usf.inspect.core.SessionContextManager.activeContext;
 import static org.usf.inspect.core.SessionContextManager.contextPropagator;
+import static org.usf.inspect.core.SessionContextManager.currentContext;
+import static org.usf.inspect.core.SessionContextManager.isActiveContext;
 
 import java.util.concurrent.Callable;
 import java.util.function.Supplier;
@@ -23,8 +23,8 @@ public final class ContextPropagators {
     }
 	
     public static Runnable wrapRunnable(Runnable run, boolean updateThreadCount) {
-    	var ctx = activeContext();
-    	return isNull(ctx) ? run : ()-> runInContext(run, ctx, updateThreadCount);
+    	var ctx = currentContext();
+    	return isActiveContext(ctx) ? ()-> runInContext(run, ctx, updateThreadCount) : run;
 	}
     
     public static void runInContext(Runnable run, SessionContext ctx, boolean updateThreadCount) {
@@ -38,8 +38,8 @@ public final class ContextPropagators {
 	}
 
     public static <T> Callable<T> wrapCallable(Callable<T> cmd, boolean updateThreadCount) {
-    	var ctx = activeContext(); //do not use requireActiveContext
-    	return isNull(ctx) ? cmd : ()-> callInContext(cmd, ctx, updateThreadCount);
+    	var ctx = currentContext();
+    	return isActiveContext(ctx) ? ()-> callInContext(cmd, ctx, updateThreadCount) : cmd;
 	}
 
     public static <T> T callInContext(Callable<T> cmd, SessionContext ctx, boolean updateThreadCount) throws Exception {
@@ -53,8 +53,8 @@ public final class ContextPropagators {
     }
     
     public static <T> Supplier<T> wrapSupplier(Supplier<T> cmd, boolean updateThreadCount) {
-    	var ctx = activeContext(); //do not use requireActiveContext
-    	return isNull(ctx) ? cmd : ()-> supplyInContext(cmd, ctx, updateThreadCount);
+    	var ctx = currentContext();
+    	return isActiveContext(ctx) ? ()-> supplyInContext(cmd, ctx, updateThreadCount) : cmd;
 	}
     
     public static <T> T supplyInContext(Supplier<T> cmd, SessionContext ctx, boolean updateThreadCount) {

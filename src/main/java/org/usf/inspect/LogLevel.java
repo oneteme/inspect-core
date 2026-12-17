@@ -1,6 +1,9 @@
 package org.usf.inspect;
 
-import static org.usf.inspect.Events.*;
+import static org.usf.inspect.Events.ALERT_ID;
+import static org.usf.inspect.Events.ERROR_ID;
+import static org.usf.inspect.Events.INFO_ID;
+import static org.usf.inspect.Events.WARN_ID;
 
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;

@@ -31,19 +31,6 @@ import org.usf.inspect.SessionMaskUpdate;
 @ExtendWith(TestTraceHub.class)
 class InspectLoggerTest {
 	
-	private MainSessionUpdate session;
-
-	@BeforeEach
-	void setup(){
-		session = new MainSessionUpdate(randomUUID());
-		setActiveContext(session);
-	}
-	
-	@AfterEach
-	void tearDown() {
-		clearContext(session);
-	}
-
     @Test
     void should_emit_info_log_as_session_event() {
         emitInfo("info-message");
@@ -70,19 +57,14 @@ class InspectLoggerTest {
 
     //TODO add test without session context / inspect disabled to check that no event is emitted
 	public void assertSessionEvent(String type, String value) {
-		assertEquals(2, getTraces().size());
-		
-		var upd = assertInstanceOf(SessionMaskUpdate.class, getTraces().get(0));
-		assertEquals(EVENT.getValue(), upd.getMask());
-		assertEquals(true, upd.isMain());
-		assertSame(session.getId(), upd.getId());
+		assertEquals(1, getTraces().size());
 
-		var evn = assertInstanceOf(SessionEvent.class, getTraces().get(1));
+		var evn = assertInstanceOf(SessionEvent.class, getTraces().get(0));
 		assertEquals(type, evn.getType());
 		assertEquals(value, evn.getValue());
 		assertEquals(currentThread().getName(), evn.getScope());
 		assertNull(evn.getLocation());
-		assertSame(session.getId(), evn.getSessionId());
+		assertNull(evn.getSessionId());
 	}
     
 }

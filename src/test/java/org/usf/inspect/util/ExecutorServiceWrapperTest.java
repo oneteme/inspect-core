@@ -7,7 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
-import static org.usf.inspect.core.SessionContextManager.activeContext;
+import static org.usf.inspect.core.SessionContextManager.currentContext;
 import static org.usf.inspect.core.SessionContextManager.clearContext;
 import static org.usf.inspect.core.SessionContextManager.setActiveContext;
 import static org.usf.inspect.util.ExecutorServiceWrapper.wrap;
@@ -48,7 +48,7 @@ class ExecutorServiceWrapperTest {
 	@Test
 	void testSubmit_callable(){
 		var wrapper = wrap(newSingleThreadExecutor());
-		var ftr = wrapper.submit(() -> activeContext());
+		var ftr = wrapper.submit(() -> currentContext());
 		var ctx = assertDoesNotThrow(()-> ftr.get(), "Failed to get context from future");
 		assertSessionContext(ctx);
 	}
@@ -57,7 +57,7 @@ class ExecutorServiceWrapperTest {
 	void testSubmit_runnable(){
 		var ctx = new AtomicReference<SessionContext>();
 		var wrapper = wrap(newSingleThreadExecutor());
-		var ftr = wrapper.submit(()-> { ctx.set(activeContext()); });
+		var ftr = wrapper.submit(()-> { ctx.set(currentContext()); });
 		assertDoesNotThrow(()-> ftr.get(), "Failed to get context from future");
 		assertSessionContext(ctx.get());
 	}
@@ -66,7 +66,7 @@ class ExecutorServiceWrapperTest {
 	void testSubmit_runnable_with_result(){
 		var ctx = new AtomicReference<SessionContext>();
 		var wrapper = wrap(newSingleThreadExecutor());
-		var ftr = wrapper.submit(()-> { ctx.set(activeContext()); }, "");
+		var ftr = wrapper.submit(()-> { ctx.set(currentContext()); }, "");
 		assertDoesNotThrow(()-> ftr.get(), "Failed to get context from future");
 		assertSessionContext(ctx.get());
 	}
@@ -75,7 +75,7 @@ class ExecutorServiceWrapperTest {
 	void testExecute() throws InterruptedException{
 		var ctx = new AtomicReference<SessionContext>();
 		var wrapper = wrap(newSingleThreadExecutor());
-		assertDoesNotThrow(()-> wrapper.execute(()-> { ctx.set(activeContext()); }), "Failed to execute runnable");
+		assertDoesNotThrow(()-> wrapper.execute(()-> { ctx.set(currentContext()); }), "Failed to execute runnable");
 		try {
 			Thread.sleep(5); // wait for the runnable to complete
 		}

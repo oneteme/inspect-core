@@ -15,7 +15,9 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class Constants {
 	
-	public static final String DISPATCHER_THREAD_NAME = "inspect-dispatcher";
+	public static final String INSPECT_THREAD_PREFIX = "inspect-";
+	public static final String DISPATCHER_THREAD_NAME = INSPECT_THREAD_PREFIX + "dispatcher";
+	public static final String SHUTDOWN_THREAD_NAME   = INSPECT_THREAD_PREFIX + "shutdown";
 	
 	public static final String REPORTER_NAME 		= "org.usf.inspect.reporter";
 	public static final Logger REPORTER 			= getLogger(REPORTER_NAME);
@@ -31,8 +33,9 @@ public final class Constants {
 	public static final String FLYWAY_ENABLED 		= "inspect.collector.monitoring.flyway.enabled";
 	public static final String REACTOR_ENABLED 		= "inspect.collector.monitoring.reactor.enabled";
 	public static final String LDAP_ENABLED 		= "inspect.collector.monitoring.ldap.enabled";
-//	public static final String ELASTICSEARCH_ENABLED= "inspect.collector.monitoring.elasticsearch.enabled";
+//	public static final String ELASTICSEARCH_ENABLED= "inspect.collector.monitoring.elasticsearch.enabled"
 
+	public static final String SECURITY_ENABLED 		= "inspect.collector.monitoring.security.enabled";
 	public static final String SCHEDULING_ENABLED 	= "inspect.collector.monitoring.scheduling.enabled";
 
 	public static final String JUNIT4_ENABLED 		= "inspect.collector.monitoring.junit4.enabled";
