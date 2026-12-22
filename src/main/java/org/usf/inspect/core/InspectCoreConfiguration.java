@@ -13,9 +13,11 @@ import static org.usf.inspect.core.BeanUtils.logLoadingBean;
 import static org.usf.inspect.core.BeanUtils.logRegistringBean;
 import static org.usf.inspect.core.Constants.ANNOTATION_ENABLED;
 import static org.usf.inspect.core.Constants.REPORTER;
+import static org.usf.inspect.core.ContextPropagators.wrapRunnable;
 import static org.usf.inspect.core.DualEventTracer.assertActiveTracer;
 import static org.usf.inspect.core.ExecutionTracer.mainSessionTracer;
 import static org.usf.inspect.core.TraceHub.hub;
+import static org.usf.inspect.util.ExecutorServiceWrapper.wrapRejectedExecutionHandler;
 
 import java.net.UnknownHostException;
 import java.time.Instant;
@@ -123,7 +125,9 @@ public class InspectCoreConfiguration {
     		@Override
     		public Object postProcessAfterInitialization(Object bean, String beanName) throws BeansException {
     			if(bean instanceof ThreadPoolTaskExecutor exc) { //context injection for : @Async, Callable, DeferredResult, CompletableFuture 
-    				exc.setTaskDecorator(ContextPropagators::wrapRunnable);
+    				exc.setTaskDecorator(r-> wrapRunnable(r, true));
+    				var pool = exc.getThreadPoolExecutor();
+					pool.setRejectedExecutionHandler(wrapRejectedExecutionHandler(pool.getRejectedExecutionHandler()));
     			}
     			//see also SimpleAsyncTaskExecutor & AsyncSupportConfigurer(CallableProcessingInterceptor, DeferredResultProcessingInterceptor)
     			return bean;

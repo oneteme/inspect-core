@@ -48,7 +48,7 @@ public final class SessionContextManager {
     
 	private static final ContextPropagator NO_CONTEXT_PROPAGATOR = ()->{};
 	
-	public static ContextPropagator contextPropagator(SessionContext ctx, boolean updateThreadCount, String action) {
+	public static ContextPropagator contextPropagator(SessionContext ctx, String action) {
 		if(!assertActiveContext(ctx, action)) {
 			return NO_CONTEXT_PROPAGATOR;
 		}
@@ -56,13 +56,7 @@ public final class SessionContextManager {
     	if(ctx != prv) {
     		localContext.set(ctx);
 		}
-    	if(updateThreadCount) {
-    		ctx.threadCountUp();
-    	}
     	return ()-> {
-        	if(updateThreadCount) {
-        		ctx.threadCountDown();
-        	}
     		if(prv != ctx) {
     			if(nonNull(prv)) {
     	    		localContext.set(prv);
@@ -117,7 +111,7 @@ public final class SessionContextManager {
 				localContext.set(new SessionContext(session, false));
 			}
 			else if(ctx.getSession() != session) {
-				if(nonNull(ctx.isFullyCompleted())) {
+				if(!ctx.isFullyCompleted()) {
 					REPORTER.warn("SessionContextManager.setActiveContext: current context is not completed {} and will be overridden with {}",
 							ctx.getSession().getId(), session.getId());
 				}

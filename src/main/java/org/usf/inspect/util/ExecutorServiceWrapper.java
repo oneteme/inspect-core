@@ -4,13 +4,25 @@ import static java.util.Objects.nonNull;
 import static java.util.Objects.requireNonNullElse;
 import static org.usf.inspect.core.BeanUtils.logWrappingBean;
 import static org.usf.inspect.core.Constants.REPORTER;
-import static org.usf.inspect.core.ContextPropagators.wrapCallable;
-import static org.usf.inspect.core.ContextPropagators.wrapRunnable;
 import static org.usf.inspect.core.InspectConfiguration.getConfiguration;
+import static org.usf.inspect.core.SessionContextManager.currentContext;
+import static org.usf.inspect.core.SessionContextManager.isActiveContext;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
+import java.util.concurrent.RejectedExecutionHandler;
+import java.util.concurrent.ThreadPoolExecutor;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+
+import org.usf.inspect.core.SessionContext;
+import org.usf.inspect.core.ContextTask;
+import org.usf.inspect.core.ContextCallable;
+import org.usf.inspect.core.ContextRunnable;
 
 import lombok.AccessLevel;
 import lombok.RequiredArgsConstructor;
@@ -29,24 +41,138 @@ public class ExecutorServiceWrapper implements ExecutorService {
 	
 	@Override
 	public <T> Future<T> submit(Callable<T> task) {
-		return es.submit(wrapCallable(task));
+		var ctx = currentContext();
+		if(isActiveContext(ctx)) {
+			var tcc = new ContextCallable<>(task, ctx, true);
+			try {
+				return new ContextFuture<>(es.submit(tcc), tcc);
+			}
+			catch (Throwable e) {
+				onTaskRejected(tcc);
+				throw e;
+			}
+		}
+		return es.submit(task);
 	}
 	
 	@Override
 	public Future<?> submit(Runnable task) {
-		return es.submit(wrapRunnable(task));
+		var ctx = currentContext();
+		if(isActiveContext(ctx)) {
+			var tcc = new ContextRunnable(task, ctx, true);
+			try {
+				return new ContextFuture<>(es.submit(tcc), tcc);
+			}
+			catch (Throwable e) {
+				onTaskRejected(tcc);
+				throw e;
+			}
+		}
+		return es.submit(task);
 	}
 	
 	@Override
 	public <T> Future<T> submit(Runnable task, T result) {
-		return es.submit(wrapRunnable(task), result);
+		var ctx = currentContext();
+		if(isActiveContext(ctx)) {
+			var tcc = new ContextRunnable(task, ctx, true);
+			try {
+				return new ContextFuture<>(es.submit(tcc, result), tcc);
+			}
+			catch (Throwable e) {
+				onTaskRejected(tcc);
+				throw e;
+			}
+		}
+		return es.submit(task, result);
 	}
 	
 	@Override
 	public void execute(Runnable task) {
-		es.execute(wrapRunnable(task));
+		var ctx = currentContext();
+		if(isActiveContext(ctx)) {
+			var tcc = new ContextRunnable(task, ctx, true);
+			try {
+				es.execute(tcc);
+			}
+			catch (Throwable e) {
+				onTaskRejected(tcc);
+				throw e;
+			}
+		}
+		else {
+			es.execute(task);
+		}
+	}
+	
+	@Override
+	public <T> List<Future<T>> invokeAll(Collection<? extends Callable<T>> tasks) throws InterruptedException {
+		var ctx = currentContext();
+		if(isActiveContext(ctx)) {
+			tasks = wrapCallables(tasks, ctx);
+			try {
+				return es.invokeAll(tasks);
+			}
+			catch (Throwable e) {
+				onTaskRejected(tasks); //release context for all tasks
+				throw e;
+			}
+		}
+		return es.invokeAll(tasks);
+	}
+	
+
+	@Override
+	public <T> List<Future<T>> invokeAll(Collection<? extends Callable<T>> tasks, long timeout, TimeUnit unit) throws InterruptedException {
+		var ctx = currentContext();
+		if(isActiveContext(ctx)) {
+			tasks = wrapCallables(tasks, ctx);
+			try {
+				return es.invokeAll(tasks, timeout, unit);
+			}
+			catch (Throwable e) {
+				onTaskRejected(tasks); //release context for all tasks
+				throw e;
+			}
+		}
+		return es.invokeAll(tasks, timeout, unit);
 	}
 
+	@Override
+	public <T> T invokeAny(Collection<? extends Callable<T>> tasks) throws InterruptedException, ExecutionException {
+		var ctx = currentContext();
+		if(isActiveContext(ctx)) {
+			tasks = wrapCallables(tasks, ctx);
+			try {
+				return es.invokeAny(tasks);
+			}
+			finally {
+				onTaskRejected(tasks); //release context for all tasks
+			}
+		}
+		return es.invokeAny(tasks);
+	}
+	
+	@Override
+	public <T> T invokeAny(Collection<? extends Callable<T>> tasks, long timeout, TimeUnit unit)
+			throws InterruptedException, ExecutionException, TimeoutException {
+		var ctx = currentContext();
+		if(isActiveContext(ctx)) {
+			tasks = wrapCallables(tasks, ctx);
+			try {
+				return es.invokeAny(tasks, timeout, unit);
+			}
+			finally {
+				onTaskRejected(tasks); //release context for all tasks
+			}
+		}
+		return es.invokeAny(tasks, timeout, unit);
+	}
+	
+	static <T> Collection<? extends Callable<T>> wrapCallables(Collection<? extends Callable<T>> tasks, SessionContext ctx) {
+		return tasks.stream().map(t-> new ContextCallable<>(t, ctx, true)).toList();
+	}
+	
 	public static ExecutorService wrap(ExecutorService es) {
 		return wrap(es, null);
 	}
@@ -58,9 +184,46 @@ public class ExecutorServiceWrapper implements ExecutorService {
 			}
 			else {
 				logWrappingBean(requireNonNullElse(beanName, "executorService"), es.getClass());
+				if(es instanceof ThreadPoolExecutor tpe) {
+					var handler = tpe.getRejectedExecutionHandler();
+					tpe.setRejectedExecutionHandler(wrapRejectedExecutionHandler(handler));
+				}
 				return new ExecutorServiceWrapper(es);
 			}
 		}
 		return es;
+	}
+	
+	public static RejectedExecutionHandler wrapRejectedExecutionHandler(RejectedExecutionHandler handler) {
+		return (r,e)->{
+			try {
+				handler.rejectedExecution(r, e); //keep application policy
+			}
+			catch (Exception ex) { //ThreadPoolExecutor.AbortPolicy
+				onTaskRejected(r);
+				throw ex;
+			}
+			if(handler instanceof ThreadPoolExecutor.DiscardPolicy) {
+				onTaskRejected(r);
+			}
+		};
+	}
+	
+	static <T> void onTaskRejected(Collection<? extends Callable<T>> tasks) {
+		for(var call : tasks) {
+			onTaskRejected(call);
+		}
+	}
+	
+	static void onTaskRejected(Callable<?> task) {
+		if(task instanceof ContextTask cr) {
+			cr.onThreadCanceled();
+		}
+	}
+	
+	static void onTaskRejected(Runnable task) {
+		if(task instanceof ContextTask cr) {
+			cr.onThreadCanceled();
+		}
 	}
 }

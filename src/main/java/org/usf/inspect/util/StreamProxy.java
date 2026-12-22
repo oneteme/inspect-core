@@ -62,14 +62,14 @@ public final class StreamProxy {
 
 	    @Override 
 	    public boolean tryAdvance(Consumer<? super T> action) {
-	    	try(var sp = contextPropagator(ctx, true, "ContextSpliterator.tryAdvance")){
+	    	try(var sp = contextPropagator(ctx, "ContextSpliterator.tryAdvance")){
 	    		return delegate.tryAdvance(action);
 	    	}
 	    }
 	    
 	    @Override 
 	    public void forEachRemaining(Consumer<? super T> action) {
-	    	try(var sp = contextPropagator(ctx, true, "ContextSpliterator.forEachRemaining")){
+	    	try(var sp = contextPropagator(ctx, "ContextSpliterator.forEachRemaining")){
 	    		delegate.forEachRemaining(action);
 	    	}
 	    }

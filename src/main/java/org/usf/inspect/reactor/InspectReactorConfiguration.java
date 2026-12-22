@@ -3,6 +3,7 @@ package org.usf.inspect.reactor;
 import static org.usf.inspect.core.BeanUtils.logRegistringHook;
 import static org.usf.inspect.core.BeanUtils.logRemovinggHook;
 import static org.usf.inspect.core.Constants.REACTOR_ENABLED;
+import static org.usf.inspect.core.ContextPropagators.wrapRunnable;
 import static org.usf.inspect.util.ScheduledExecutorServiceWrapper.wrap;
 import static reactor.core.publisher.Hooks.onEachOperator;
 import static reactor.core.publisher.Hooks.resetOnEachOperator;
@@ -18,7 +19,6 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Configuration;
-import org.usf.inspect.core.ContextPropagators;
 import org.usf.inspect.core.InspectCoreConfiguration;
 
 /**
@@ -36,10 +36,10 @@ public class InspectReactorConfiguration implements InitializingBean, Disposable
 
 	@Override
 	public void afterPropertiesSet() {
-		setExecutorServiceDecorator(HOOK_KEY, (sc, es)-> wrap(es, false, "reactorExecutorServiceDecorator"));
+		setExecutorServiceDecorator(HOOK_KEY, (sc, es)-> wrap(es, false, "reactorExecutorServiceDecorator")); //TODO scheduled tasks are not wrapped, see
 		logRegistringHook("reactor hooks", HOOK_KEY);
-		onScheduleHook(HOOK_KEY, ContextPropagators::wrapRunnable);
-		onEachOperator(HOOK_KEY, lift(CoreSubscriberProxy::lift));
+		onScheduleHook(HOOK_KEY, r-> wrapRunnable(r, false));
+		onEachOperator(HOOK_KEY, lift(ContextCoreSubscriber::lift));
 	}
 
 	@Override
