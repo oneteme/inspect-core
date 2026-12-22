@@ -130,7 +130,7 @@ class HttpRequestInterceptorTest {
   		var idx = 0;
   		var sgn = assertRequestSignal(scheme, host, port, null, beforeStart, HttpRequestSignal.class, traces.get(idx++));
   		var stg = assertRequestStage(EXECUTION.name(), null, sgn.getId(), idx, null, sgn.getStart(), HttpRequestStage.class, traces.get(idx++));
-  		assertExceptionTrace(sgn.getId(), stg.getOrder(), traces.get(idx++));
+  		assertExceptionTrace(stg.getOrder(), sgn.getId(), traces.get(idx++));
   		assertRequestUpdate(status, sgn.getId(), null, stg.getEnd(), afterEnd, HttpRequestUpdate.class, traces.get(idx));
   	}
     

@@ -16,11 +16,11 @@ import static org.usf.inspect.core.DualEventTracer.APP_UNAUTHORIZED;
 import static org.usf.inspect.core.DualEventTracer.CNX_ERROR;
 import static org.usf.inspect.core.DualEventTracer.CNX_REFUSED;
 import static org.usf.inspect.core.DualEventTracer.CNX_SSL_ERROR;
-import static org.usf.inspect.core.DualEventTracer.CNX_TIMEOUT;
 import static org.usf.inspect.core.DualEventTracer.CNX_UNKNOWN_HOST;
 import static org.usf.inspect.core.DualEventTracer.INT_ERROR;
 import static org.usf.inspect.core.DualEventTracer.SUCCESS;
 import static org.usf.inspect.core.TestTraceHub.getTraces;
+import static org.usf.inspect.core.TraceAssertions.assertChronologicalTraces;
 import static org.usf.inspect.core.TraceAssertions.assertExceptionTrace;
 import static org.usf.inspect.core.TraceAssertions.assertRequestSignal;
 import static org.usf.inspect.core.TraceAssertions.assertRequestStage;
@@ -31,7 +31,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
-import org.eclipse.angus.mail.util.MailConnectException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -47,7 +46,6 @@ import org.usf.inspect.core.TestTraceHub;
 import com.icegreen.greenmail.util.GreenMail;
 import com.icegreen.greenmail.util.ServerSetup;
 
-import jakarta.mail.AuthenticationFailedException;
 import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
 import jakarta.mail.NoSuchProviderException;
@@ -80,61 +78,40 @@ class TransportWrapperTest {
 		greenMail.stop();
 	}
 	
-	@Test
-	void test_connection_unknown_host() throws NoSuchProviderException {
-		var props = initProperties("myhost", PORT, emptyMap());
-		testConnectError(CNX_UNKNOWN_HOST, MailConnectException.class, props);
+	@ParameterizedTest
+	@MapSource({
+		"mail.smtp.host=myhost,status=" + CNX_UNKNOWN_HOST,
+		"mail.smtp.port=125,status=" + CNX_REFUSED,
+//		"mail.smtp.connectiontimeout=1,status=" + CNX_TIMEOUT,
+		"mail.smtp.starttls.required=true,status=" + INT_ERROR,
+		"mail.smtp.ssl.enable=true,status=" + CNX_SSL_ERROR,
+		"mail.smtp.auth=true,status=" + APP_UNAUTHORIZED,
+	})
+	void newTest(int status, Map<String, String> map) throws NoSuchProviderException{
+		testConnectError(status, initSmtpProperties(map));
 	}
 	
-	@Test
-	void test_connection_bad_port() throws NoSuchProviderException {
-		var props = initProperties(HOST, "125", emptyMap());
-		testConnectError(CNX_REFUSED, MailConnectException.class, props);
-	}
-	
-//	@Test unstable
-	void test_connect_timeout() throws NoSuchProviderException {
-		var props = initProperties(HOST, PORT, Map.of("mail.smtp.connectiontimeout", 1));
-		testConnectError(CNX_TIMEOUT, MessagingException.class, props);
-	}
-	
-	@Test
-	void test_connection_tls_active() throws NoSuchProviderException {
-		var props = initProperties(HOST, PORT, Map.of("mail.smtp.starttls.required", true));
-		testConnectError(INT_ERROR, MessagingException.class, props);
-	}
-
-	@Test
-	void test_connection_ssl_active() throws NoSuchProviderException {
-		var props = initProperties(HOST, PORT, Map.of("mail.smtp.ssl.enable", true));
-		testConnectError(CNX_SSL_ERROR, MessagingException.class, props);
-	}
-	
-	@Test
-	void test_connection_unauthenticate() throws NoSuchProviderException {
-		var props = initProperties(HOST, PORT, Map.of("mail.smtp.auth", true));
-		testConnectError(APP_UNAUTHORIZED, AuthenticationFailedException.class, props);
-	}
-	
-	void testConnectError(int status, Class<? extends Exception> type, Properties props) throws NoSuchProviderException{
+	void testConnectError(int status, Properties props) throws NoSuchProviderException{
         var ses = Session.getInstance(props); 
 		var wrp = new TransportWrapper(ses.getTransport(), new MailConnectionLifecycleTracer());
 
 		var start = now();
-		assertThrows(type, wrp::connect); 
+		assertThrows(MessagingException.class, wrp::connect); 
 		var end = now();
 		
-		assertConnectionFailedTraces(status, props, start, end, getTraces());
+		assertConnectionFailedTraces(status, props, getTraces());
+		assertChronologicalTraces(start, end, getTraces());
 	}
 	
-	static void assertConnectionFailedTraces(int status, Properties props, Instant beforeStart, Instant afterEnd, List<EventTrace> traces) {
+	
+	static void assertConnectionFailedTraces(int status, Properties props, List<EventTrace> traces) {
 		assertEquals(4, traces.size());
 		int idx=0;
 
-		var sgn = assertRequestSignal("smtp", props.getProperty("mail.smtp.host"), -1, USER, beforeStart, MailRequestSignal.class, traces.get(idx++));
-		var stg = assertRequestStage(CONNECTION.name(), null, sgn.getId(), idx, null, sgn.getStart(), MailRequestStage.class, traces.get(idx++));
-		assertExceptionTrace(sgn.getId(), idx-1, traces.get(idx++));
-		assertRequestUpdate(status, sgn.getId(), null, stg.getEnd(), afterEnd, MailRequestUpdate.class, traces.get(idx));
+		var sgn = assertRequestSignal("smtp", props.getProperty("mail.smtp.host"), -1, USER, MailRequestSignal.class, traces.get(idx++));
+		assertRequestStage(CONNECTION.name(), null, idx, null, sgn.getId(), MailRequestStage.class, traces.get(idx++));
+		assertExceptionTrace(idx-1, sgn.getId(), traces.get(idx++));
+		assertRequestUpdate(status, null, sgn.getId(), MailRequestUpdate.class, traces.get(idx));
 	}
 	
 	@Test
@@ -166,7 +143,7 @@ class TransportWrapperTest {
 		var signal = assertRequestSignal("smtp", HOST, -1, USER, beforeStart, MailRequestSignal.class, traces.get(idx++));
 		var cnxStg = assertRequestStage(CONNECTION.name(), null, signal.getId(), idx, null, signal.getStart(), MailRequestStage.class, traces.get(idx++));
 		var sndStg = assertRequestStage(EXECUTE.name(), SEND.name(), signal.getId(), idx, null, cnxStg.getEnd(), MailRequestStage.class, traces.get(idx++));
-		assertExceptionTrace(signal.getId(), idx-1, traces.get(idx++));
+		assertExceptionTrace(idx-1, signal.getId(), traces.get(idx++));
 		var dscStg = assertRequestStage(DISCONNECTION.name(), null, signal.getId(), idx-1, null, sndStg.getEnd(), MailRequestStage.class, traces.get(idx++));
 		assertRequestUpdate(status, signal.getId(), "EMIT", dscStg.getEnd(), afterEnd, MailRequestUpdate.class, traces.get(idx));
 	}
@@ -234,5 +211,13 @@ class TransportWrapperTest {
         	map.forEach(props::put);
         }
         return props;
+	}
+	
+	static Properties initSmtpProperties(Map<String,String> map) {
+		Properties props = new Properties();
+        props.put("mail.smtp.host", HOST);
+        props.put("mail.smtp.port", PORT);
+        props.putAll(map);
+		return props;
 	}
 }

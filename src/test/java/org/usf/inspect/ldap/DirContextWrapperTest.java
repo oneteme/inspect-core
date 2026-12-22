@@ -90,7 +90,7 @@ class DirContextWrapperTest {
 
 		var sgn = assertRequestSignal(scheme, host, port, null, beforeStart, DirectoryRequestSignal.class, traces.get(idx++));
 		var stg = assertRequestStage(CONNECTION.name(), null, sgn.getId(), idx, null, sgn.getStart(), DirectoryRequestStage.class, traces.get(idx++));
-		assertExceptionTrace(sgn.getId(), idx-1, traces.get(idx++));
+		assertExceptionTrace(idx-1, sgn.getId(), traces.get(idx++));
 		assertRequestUpdate(status, sgn.getId(), null, stg.getEnd(), afterEnd, DirectoryRequestUpdate.class, traces.get(idx));
 	}
     
