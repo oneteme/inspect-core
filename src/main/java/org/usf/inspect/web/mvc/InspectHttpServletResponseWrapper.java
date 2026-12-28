@@ -7,7 +7,9 @@ import static java.util.Objects.nonNull;
 import java.io.IOException;
 import java.io.OutputStreamWriter;
 import java.io.PrintWriter;
+import java.nio.ByteBuffer;
 import java.nio.charset.Charset;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.usf.inspect.web.StreamCaptor.StreamExchangeListener;
@@ -39,10 +41,10 @@ public final class InspectHttpServletResponseWrapper extends HttpServletResponse
 
     @Override
     public ServletOutputStream getOutputStream() throws IOException {
-        if (isNull(outputStream)) {
-            this.outputStream = nonNull(listener) 
-            		? new InspectServletOutputStream(super.getOutputStream(), listener) 
-            		: outputStream;
+        if(isNull(outputStream)) {
+            this.outputStream = nonNull(listener) //cannot be null, but safety first 
+            		? new InspectServletOutputStream(super.getOutputStream(), listener)
+            		: super.getOutputStream();
         }
         return this.outputStream;
     }
@@ -52,13 +54,13 @@ public final class InspectHttpServletResponseWrapper extends HttpServletResponse
         if (isNull(writer)) {
         	var enc = getCharacterEncoding();
             var chr = nonNull(enc) ? Charset.forName(enc) : UTF_8;
-            this.writer = new PrintWriter(new OutputStreamWriter(getOutputStream(), chr));
+            this.writer = new PrintWriter(new OutputStreamWriter(getOutputStream(), chr)); //autoFlush=false
         }
         return writer;
     }
     
     public long getWrittenBytes(){
-    	return outputStream instanceof InspectServletOutputStream sos  ? sos.size.get() : -1;
+    	return outputStream instanceof InspectServletOutputStream sos ? sos.size.get() : -1;
     }
 
     @RequiredArgsConstructor
@@ -66,13 +68,13 @@ public final class InspectHttpServletResponseWrapper extends HttpServletResponse
         
     	private final ServletOutputStream delegate;
     	private final StreamExchangeListener listener;
-    	private final AtomicLong size = new AtomicLong(-1);
+    	private final AtomicLong size = new AtomicLong(0);
+    	private final AtomicBoolean closed = new AtomicBoolean();
     	
         @Override
         public void write(int b) throws IOException {
-        	notifyStreamStarted();
             delegate.write(b);
-            size.incrementAndGet();
+            sizeUp(1);
         }
 
         @Override
@@ -82,9 +84,19 @@ public final class InspectHttpServletResponseWrapper extends HttpServletResponse
         
         @Override
         public void write(byte[] b, int off, int len) throws IOException {
-            notifyStreamStarted();
             delegate.write(b, off, len);
-            size.addAndGet(len);
+            sizeUp(len);
+        }
+        
+        @Override
+        public void write(ByteBuffer buffer) throws IOException {
+            int len = buffer.remaining();
+            try {
+            	delegate.write(buffer);
+            }
+            finally {
+            	sizeUp(len - buffer.remaining()); //in case delegate does not consume all bytes
+			}
         }
         
         @Override
@@ -99,7 +111,6 @@ public final class InspectHttpServletResponseWrapper extends HttpServletResponse
 
         @Override
         public void flush() throws IOException {
-            notifyStreamStarted();
             delegate.flush();
         }
 
@@ -109,16 +120,16 @@ public final class InspectHttpServletResponseWrapper extends HttpServletResponse
         		delegate.close();
         	}
         	finally {
-        		if(size.get() > -1) { //not started
+        		if(size.get() > 0 && closed.compareAndSet(false, true)) {
                 	listener.onTransmissionEnd();
         		}
 			}
         }
         
-        private void notifyStreamStarted() {
-            if(size.compareAndSet(-1, 0)) {
-            	listener.onTransmissionStart();
+        private void sizeUp(int len) {
+            if(len > 0 && size.getAndAdd(len) == 0) {
+                 listener.onTransmissionStart();
             }
         }
     }
-}
+ }

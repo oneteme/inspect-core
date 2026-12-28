@@ -4,6 +4,7 @@ import static jakarta.servlet.DispatcherType.ASYNC;
 import static java.util.Objects.isNull;
 import static java.util.Objects.nonNull;
 import static org.springframework.http.HttpHeaders.ACCESS_CONTROL_EXPOSE_HEADERS;
+import static org.springframework.http.HttpHeaders.ORIGIN;
 import static org.springframework.web.servlet.HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE;
 import static org.springframework.web.servlet.HandlerMapping.URI_TEMPLATE_VARIABLES_ATTRIBUTE;
 import static org.usf.inspect.Helper.formatLocation;
@@ -15,6 +16,7 @@ import static org.usf.inspect.web.mvc.InspectServletRequestListener.requireSessi
 
 import java.io.IOException;
 import java.util.Map;
+import java.util.UUID;
 
 import org.springframework.boot.webmvc.error.ErrorController;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -50,8 +52,7 @@ public final class HttpSessionFilter extends OncePerRequestFilter implements Asy
 			try {
 				if(!res.containsHeader(TRACE_ID_HEADER)) {// avoid duplicate header in async dispatch
 					var id = trc.getUpdate().getId();
-					res.addHeader(TRACE_ID_HEADER, id.toString()); //add headers before doFilter
-					res.addHeader(ACCESS_CONTROL_EXPOSE_HEADERS, TRACE_ID_HEADER);
+					appendAndExposeTraceHeader(req, res, id);  //add headers before doFilter
 				}
 				if(req.getDispatcherType() == ASYNC) {
 					trc.propagateContext(); //different thread
@@ -68,6 +69,11 @@ public final class HttpSessionFilter extends OncePerRequestFilter implements Asy
 			catch (Exception e) {
 				trc.emitError(e);
 				throw e;
+			}
+			finally {
+				if(req.isAsyncStarted()) {
+		           trc.detachContext(); // clear context for async. request
+		       }
 			}
 		}
 	}
@@ -166,5 +172,20 @@ public final class HttpSessionFilter extends OncePerRequestFilter implements Asy
 	static boolean shouldIntercept(Object handler) {  //BasicErrorController 
 		return handler instanceof HandlerMethod mth && 
 				!(mth.getBean() instanceof ErrorController);
+	}
+	
+	//TODO if CorsFilter runs after this filter, it can override the header,
+	static void appendAndExposeTraceHeader(HttpServletRequest req, HttpServletResponse res, UUID id) {
+		res.addHeader(TRACE_ID_HEADER, id.toString());
+	    if (isNull(req.getHeader(ORIGIN))) {
+	        return; // no need to expose header if request is not cross-origin
+	    }
+	    var values = res.getHeaders(ACCESS_CONTROL_EXPOSE_HEADERS);
+	    for (var val : values) {
+	        if (val.contains("*") || val.contains(TRACE_ID_HEADER)) {
+	            return;
+	        }
+	    }
+	    res.addHeader(ACCESS_CONTROL_EXPOSE_HEADERS, TRACE_ID_HEADER);
 	}
 }

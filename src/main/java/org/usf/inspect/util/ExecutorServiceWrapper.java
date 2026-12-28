@@ -186,7 +186,7 @@ public class ExecutorServiceWrapper implements ExecutorService {
 				logWrappingBean(requireNonNullElse(beanName, "executorService"), es.getClass());
 				if(es instanceof ThreadPoolExecutor tpe) {
 					var handler = tpe.getRejectedExecutionHandler();
-					tpe.setRejectedExecutionHandler(wrapRejectedExecutionHandler(handler));
+					tpe.setRejectedExecutionHandler(wrapRejectedExecutionHandler(handler, true));
 				}
 				return new ExecutorServiceWrapper(es);
 			}
@@ -194,19 +194,29 @@ public class ExecutorServiceWrapper implements ExecutorService {
 		return es;
 	}
 	
-	public static RejectedExecutionHandler wrapRejectedExecutionHandler(RejectedExecutionHandler handler) {
-		return (r,e)->{
-			try {
-				handler.rejectedExecution(r, e); //keep application policy
-			}
-			catch (Exception ex) { //ThreadPoolExecutor.AbortPolicy
-				onTaskRejected(r);
-				throw ex;
-			}
-			if(handler instanceof ThreadPoolExecutor.DiscardPolicy) {
-				onTaskRejected(r);
-			}
-		};
+	public static RejectedExecutionHandler wrapRejectedExecutionHandler(RejectedExecutionHandler handler, boolean silentDiscardOnly) {
+	    return (r, e) -> {
+	        if (handler instanceof ThreadPoolExecutor.DiscardOldestPolicy) {
+	            var oldest = e.getQueue().peek(); // get the oldest task in the queue, it will be discarded by the DiscardOldestPolicy
+	            handler.rejectedExecution(r, e);
+	            if (nonNull(oldest) && !e.isShutdown()) {
+	                onTaskRejected(oldest);
+	            }
+	        }
+	        else {
+        		try {
+                    handler.rejectedExecution(r, e);
+                } catch (Exception ex) {
+                	if(!silentDiscardOnly) {
+                		onTaskRejected(r);
+                	} // else catched in ExecutorServiceWrapper
+                    throw ex;
+                }
+	        	if (handler instanceof ThreadPoolExecutor.DiscardPolicy) { //silently discards the rejected task
+	        		onTaskRejected(r);
+	        	}
+	        }
+	    };
 	}
 	
 	static <T> void onTaskRejected(Collection<? extends Callable<T>> tasks) {
@@ -216,14 +226,14 @@ public class ExecutorServiceWrapper implements ExecutorService {
 	}
 	
 	static void onTaskRejected(Callable<?> task) {
-		if(task instanceof ContextTask cr) {
-			cr.onThreadCanceled();
+		if(task instanceof ContextTask ct) {
+			ct.onThreadCanceled();
 		}
 	}
 	
 	static void onTaskRejected(Runnable task) {
-		if(task instanceof ContextTask cr) {
-			cr.onThreadCanceled();
+		if(task instanceof ContextTask ct) {
+			ct.onThreadCanceled();
 		}
 	}
 }

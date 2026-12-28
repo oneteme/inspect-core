@@ -119,6 +119,25 @@ public final class SessionContextManager {
 			}// else same context session
 		}
 	}
+
+	public static void setActiveContext(SessionContext ctx) {
+		if(isNull(ctx)) {
+			REPORTER.warn("SessionContextManager.setActiveContext: session context is null");
+		}
+		else if(!ctx.isStartup() && ctx.isFullyCompleted()) {
+			REPORTER.warn("SessionContextManager.setActiveContext: session context is already completed");
+		}
+		else {
+			var prv = localContext.get();
+			if(prv != ctx) {
+				if(nonNull(prv) && !prv.isFullyCompleted()) {
+					REPORTER.warn("SessionContextManager.setActiveContext: current context {} will be overridden with {}",
+							prv.getSession().getId(), ctx.getSession().getId());
+				}
+				localContext.set(ctx);
+			}
+		}
+	}
 	
 	static SessionContext clearContext(AbstractSessionUpdate session, boolean startup) {
 		if(startup) {
