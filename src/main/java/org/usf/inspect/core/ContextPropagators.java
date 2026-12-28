@@ -17,6 +17,10 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ContextPropagators {
 	
+    public static Runnable wrapRunnable(Runnable cmd) {
+		return wrapRunnable(cmd, currentContext(), false);
+    }
+	
     public static Runnable wrapRunnable(Runnable cmd, boolean threadCountUpdate) {
 		return wrapRunnable(cmd, currentContext(), threadCountUpdate);
     }
@@ -24,6 +28,10 @@ public final class ContextPropagators {
     public static Runnable wrapRunnable(Runnable cmd, SessionContext ctx, boolean threadCountUpdate) {
 		return isActiveContext(ctx) ? new ContextRunnable(cmd, ctx, threadCountUpdate) : cmd;
     }
+    
+    public static <T> Callable<T> wrapCallable(Callable<T> cmd) {
+		return wrapCallable(cmd, currentContext(), false);
+	}
 
     public static <T> Callable<T> wrapCallable(Callable<T> cmd, boolean threadCountUpdate) {
 		return wrapCallable(cmd, currentContext(), threadCountUpdate);
@@ -32,6 +40,10 @@ public final class ContextPropagators {
     public static <T> Callable<T> wrapCallable(Callable<T> cmd, SessionContext ctx, boolean threadCountUpdate) {
 		return isActiveContext(ctx) ? new ContextCallable<>(cmd, ctx, threadCountUpdate) : cmd;
 	}
+    
+    public static <T> Supplier<T> wrapSupplier(Supplier<T> cmd) {
+		return wrapSupplier(cmd, currentContext(), false);
+    }
     
     public static <T> Supplier<T> wrapSupplier(Supplier<T> cmd, boolean threadCountUpdate) {
 		return wrapSupplier(cmd, currentContext(), threadCountUpdate);
