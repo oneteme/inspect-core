@@ -19,6 +19,7 @@ import static org.usf.inspect.HttpAction.INITIALIZATION;
 import static org.usf.inspect.HttpAction.TRANSMISSION;
 import static org.usf.inspect.core.Constants.REPORTER;
 import static org.usf.inspect.core.ExceptionTracer.emitExceptionTrace;
+import static org.usf.inspect.core.SessionContextManager.clearContext;
 import static org.usf.inspect.core.SessionContextManager.createHttpSession;
 import static org.usf.inspect.core.SessionContextManager.setActiveContext;
 import static org.usf.inspect.core.TraceHub.hub;
@@ -36,6 +37,8 @@ import org.usf.inspect.HttpSessionStage;
 import org.usf.inspect.HttpSessionUpdate;
 import org.usf.inspect.core.ExecutionTracer;
 import org.usf.inspect.core.SafeCallable.SafeConsumer;
+import org.usf.inspect.core.SessionContext;
+import org.usf.inspect.core.SessionContextManager;
 import org.usf.inspect.web.StreamCaptor.StreamExchangeListener;
 
 import jakarta.servlet.http.HttpServletRequest;
@@ -58,12 +61,15 @@ public final class HttpSessionTracer extends ExecutionTracer<Void> implements St
 	private Throwable lastException;
 	private HttpSessionStage streamStage;
 	
+	private SessionContext context;
+	
 	@Setter
 	private HttpServletResponse response;
 
 	public HttpSessionTracer(HttpSessionSignal signal, HttpSessionUpdate update, SafeConsumer<HttpSessionSignal> cons) {
 		super(signal, update, cons);
 		this.lastTimestamp = signal.getStart();
+		this.context = SessionContextManager.currentContext(); //created in ExecutionTracer
 	}
 	
 	public static HttpSessionTracer httpSessionTracer(HttpServletRequest request) {
@@ -118,8 +124,12 @@ public final class HttpSessionTracer extends ExecutionTracer<Void> implements St
 	
 	public void propagateContext() {
 		if(assertActiveTraceUpdate("HttpSessionTracer.propagateContext")) {
-			setActiveContext(getUpdate());
+			setActiveContext(context); //propagate same context to different thread
 		}
+	}
+	
+	public void detachContext() {
+		clearContext(getUpdate()); //detach context from current thread
 	}
 
 	public void emitInitializationStage(String name, String user, String location){
@@ -218,7 +228,7 @@ public final class HttpSessionTracer extends ExecutionTracer<Void> implements St
 			catch (Exception e) {
 				REPORTER.warn("Invalid trace id: {}", id, e);
 			}
-		}
+		} // else id will be generated
 		return null;
 	}
 }

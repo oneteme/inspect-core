@@ -14,6 +14,6 @@ import lombok.ToString;
 @ToString
 public class DefaultMonitoringProperties {
 
-	private boolean enabled = true;
+	boolean enabled = true;
 
 }

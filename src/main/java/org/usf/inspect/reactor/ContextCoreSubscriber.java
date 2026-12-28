@@ -2,14 +2,13 @@ package org.usf.inspect.reactor;
 
 import static java.util.Objects.isNull;
 import static java.util.Objects.nonNull;
-import static org.usf.inspect.core.Constants.REPORTER;
 import static org.usf.inspect.core.SessionContextManager.contextPropagator;
 import static org.usf.inspect.core.SessionContextManager.isActiveContext;
 
 import org.reactivestreams.Subscription;
+import org.usf.inspect.core.ContextTask;
 import org.usf.inspect.core.SessionContext;
 import org.usf.inspect.core.SessionContextManager;
-import org.usf.inspect.core.ContextTask;
 
 import reactor.core.CoreSubscriber;
 import reactor.core.Scannable;
@@ -47,7 +46,12 @@ public final class ContextCoreSubscriber<T> extends ContextTask implements CoreS
 			return new ContextCoreSubscriber<>(sub, ctx, false); //upstream of a root
 		}
 		ctx = SessionContextManager.currentContext();
-		return isActiveContext(ctx) ? new ContextCoreSubscriber<>(sub, ctx, true) : sub;
+	    if(isActiveContext(ctx)) {
+	        var root = new ContextCoreSubscriber<>(sub, ctx, true); //root of a chain
+	        root.onThreadStart();
+	        return root;
+	    }
+	    return sub;
 	}
 
 	@Override
@@ -55,9 +59,12 @@ public final class ContextCoreSubscriber<T> extends ContextTask implements CoreS
 		if(canUpdateThreadCount()) { //root only
 			this.subscription = s;
 			try(var sp = contextPropagator(sessionContext, "CoreSubscriberProxy.onSubscribe")) {
-				onThreadStart(); //before any synchronous signal
 				sub.onSubscribe(this);
-			}
+			} 
+			catch (Throwable t) {
+		        onThreadCanceled();
+		        throw t;
+		    }
 		}
 		else {
 			try(var sp = contextPropagator(sessionContext, "CoreSubscriberProxy.onSubscribe")) {
@@ -95,7 +102,7 @@ public final class ContextCoreSubscriber<T> extends ContextTask implements CoreS
 
 	@Override
 	public Context currentContext() {
-		if(canUpdateThreadCount()) { //root only
+		if(canUpdateThreadCount()) {
 			var c = context;
 			if(isNull(c)) {
 				synchronized (this) {
@@ -109,26 +116,22 @@ public final class ContextCoreSubscriber<T> extends ContextTask implements CoreS
 
 	@Override
 	public void request(long n) {
-		if(nonNull(subscription)) {
-			subscription.request(n);
+		if(isNull(subscription)) {
+			throw new IllegalStateException("request() called on a non-root subscriber");
 		}
-		else {
-			REPORTER.warn("CoreSubscriberProxy.request: subscription cannot be null");
-		}
+		subscription.request(n);
 	}
 
 	@Override
 	public void cancel() {
-		if(nonNull(subscription)) {
-			try {
-				subscription.cancel();
-			}
-			finally {
-				onThreadCanceled();
-			}
+		if(isNull(subscription)) {
+			throw new IllegalStateException("cancel() called on a non-root subscriber");
 		}
-		else {
-			REPORTER.warn("CoreSubscriberProxy.cancel: subscription cannot be null");
+		try {
+			subscription.cancel();
+		}
+		finally {
+			onThreadCanceled();
 		}
 	}
 }

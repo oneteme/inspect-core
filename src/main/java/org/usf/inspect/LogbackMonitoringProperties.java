@@ -15,9 +15,8 @@ import lombok.ToString;
 @Getter
 @Setter
 @ToString
-public class LogbackMonitoringProperties {
+public class LogbackMonitoringProperties extends DefaultMonitoringProperties {
 
-	private boolean enabled = true;
 	private LogLevel level = WARN;
 	private String rootPackage;
 	

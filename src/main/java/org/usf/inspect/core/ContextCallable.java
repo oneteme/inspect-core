@@ -16,7 +16,7 @@ public final class ContextCallable<T> extends ContextTask implements Callable<T>
 	public ContextCallable(Callable<T> delegate, SessionContext ctx, boolean threadCountUpdate) {
 		super(ctx, threadCountUpdate);
 		this.delegate = delegate;
-		onThreadStart();
+		onThreadStart(); 
 	}
 	
 	@Override

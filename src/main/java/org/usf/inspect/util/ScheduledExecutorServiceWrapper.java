@@ -20,6 +20,7 @@ import java.lang.StackWalker.StackFrame;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
@@ -123,6 +124,10 @@ public class ScheduledExecutorServiceWrapper extends ExecutorServiceWrapper impl
 			}
 			else {
 				logWrappingBean(requireNonNullElse(beanName, "scheduledExecutorService"), es.getClass());
+				if(es instanceof ThreadPoolExecutor tpe) {
+					var handler = tpe.getRejectedExecutionHandler();
+					tpe.setRejectedExecutionHandler(wrapRejectedExecutionHandler(handler, true));
+				}
 				return new ScheduledExecutorServiceWrapper(es, createSession);
 			}
 		}

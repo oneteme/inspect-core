@@ -14,9 +14,8 @@ import lombok.ToString;
 @Getter
 @Setter
 @ToString
-public class SystemMonitoringProperties {
+public class SystemMonitoringProperties extends DefaultMonitoringProperties {
 
-	private boolean enabled;
 	private File disk = new File("/");
 
 	void validate() { 

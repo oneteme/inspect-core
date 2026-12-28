@@ -121,13 +121,13 @@ public class InspectCoreConfiguration {
     
     @Bean
     BeanPostProcessor inspectTaskDecorator() {
-    	return new BeanPostProcessor() {
+    	return new BeanPostProcessor() {//TD use proxy with CGLIB/ProxyFactory
     		@Override
     		public Object postProcessAfterInitialization(Object bean, String beanName) throws BeansException {
     			if(bean instanceof ThreadPoolTaskExecutor exc) { //context injection for : @Async, Callable, DeferredResult, CompletableFuture 
     				exc.setTaskDecorator(r-> wrapRunnable(r, true));
     				var pool = exc.getThreadPoolExecutor();
-					pool.setRejectedExecutionHandler(wrapRejectedExecutionHandler(pool.getRejectedExecutionHandler()));
+					pool.setRejectedExecutionHandler(wrapRejectedExecutionHandler(pool.getRejectedExecutionHandler(), false));
     			}
     			//see also SimpleAsyncTaskExecutor & AsyncSupportConfigurer(CallableProcessingInterceptor, DeferredResultProcessingInterceptor)
     			return bean;
