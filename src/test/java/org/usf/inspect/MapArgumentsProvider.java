@@ -1,4 +1,4 @@
-package org.usf.inspect.mail;
+package org.usf.inspect;
 
 import static java.util.Collections.emptyMap;
 import static java.util.Objects.isNull;
@@ -64,14 +64,14 @@ public class MapArgumentsProvider implements ArgumentsProvider, AnnotationConsum
 						var idx = str.indexOf('=');
 						if(idx > 0 ) {
 							var idx2 = str.indexOf(':');
-							if(idx2 > 0 && idx2 < idx) {
-								key = str.substring(0, idx2).trim();
-								type = str.substring(idx2+1, idx).trim();
+							key = str.substring(0, idx).trim();
+							if(idx2 > 0 && idx2 > idx && idx2 <str.length()) {
+								value = str.substring(idx+1, idx2).trim();
+								type = str.substring(idx2+1).trim();
 							}
 							else {
-								key = str.substring(0, idx).trim();
+								value = str.substring(idx+1).trim();
 							}
-							value = str.substring(idx+1).trim();
 						}
 						var parser = params.get(key);
 						if(nonNull(parser)) {
@@ -132,6 +132,7 @@ public class MapArgumentsProvider implements ArgumentsProvider, AnnotationConsum
 				case "Duration" -> parserFor(Duration.class);
 				case "UUID" -> parserFor(UUID.class);
 				case "class", "Class" -> parserFor(Class.class);
+				case "new" -> v-> Class.forName(v).getDeclaredConstructor().newInstance(); 
 				//file, enum, call !?
 				default -> Parser.NO_PARSER;
 			};
@@ -205,5 +206,5 @@ public class MapArgumentsProvider implements ArgumentsProvider, AnnotationConsum
 		T parse(String v) throws Exception;
 		
 		static Parser<String> NO_PARSER = v-> v;
-	}
+	}	
 }

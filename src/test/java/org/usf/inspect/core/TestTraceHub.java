@@ -55,7 +55,7 @@ public class TestTraceHub implements TraceHub, InvocationInterceptor {
 	static void processWithTestHub(Invocation<Void> invocation, ExtensionContext context) throws Throwable {
 		
 		boolean isDisabled = context.getTestMethod()
-	            .map(method -> method.isAnnotationPresent(DisabledConfiguration.class))
+	            .map(method -> method.isAnnotationPresent(DisabledConfiguration.class) || method.getDeclaringClass().isAnnotationPresent(DisabledConfiguration.class))
 	            .orElse(false);
 		var prv = TraceHub.hub();
 		var prvConfig = InspectConfiguration.INSTANCE;

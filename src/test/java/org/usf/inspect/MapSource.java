@@ -1,4 +1,4 @@
-package org.usf.inspect.mail;
+package org.usf.inspect;
 
 import java.lang.annotation.Documented;
 import java.lang.annotation.ElementType;

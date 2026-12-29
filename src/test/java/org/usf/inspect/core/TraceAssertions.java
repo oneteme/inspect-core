@@ -218,16 +218,16 @@ public final class TraceAssertions {
 		for(var i=1; i<trace.size()-1; i++) {
 			var trc = trace.get(i);
 			if(trc instanceof TimedTrace stg) {
-				System.out.println(" | +%2s".formatted(between(prv, stg.getStart()).toMillis()) + "ns => " + stg);
+				System.out.println(" | +%2s".formatted(between(prv, stg.getStart()).toMillis()) + "ms => " + stg);
 				prv = stg.getEnd();
 			}
 			if(trc instanceof ExceptionTrace exp && exp.getTraceType() < 10) {
 				var at = ofEpochMilli(exp.getOffset());
-				System.out.println(" | +%2s".formatted(between(prv, at).toMillis()) + "ns => " + exp);
+				System.out.println(" | +%2s".formatted(between(prv, at).toMillis()) + "ms => " + exp);
 				prv = at;
 			}
 		}
 		var upd = assertInstanceOf(AbstractRequestUpdate.class, trace.get(trace.size()-1));
-		System.out.println(" | +%2s".formatted(between(prv, upd.getEnd()).toMillis()) + "ns => " + upd);
+		System.out.println(" | +%2s".formatted(between(prv, upd.getEnd()).toMillis()) + "ms => " + upd);
 	}
 }
