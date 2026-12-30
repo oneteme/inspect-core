@@ -34,14 +34,14 @@ import lombok.extern.slf4j.Slf4j;
  *
  */
 @Slf4j
-public class MapArgumentsProvider implements ArgumentsProvider, AnnotationConsumer<MapSource> {
+public class MapArgumentsProvider implements ArgumentsProvider, AnnotationConsumer<EntrySource> {
 	
 	private static String MAP_KEY = "$map";
 	
-	private MapSource source;
+	private EntrySource source;
 	
 	@Override
-	public void accept(MapSource source) {
+	public void accept(EntrySource source) {
 		this.source = source;
 	}
 

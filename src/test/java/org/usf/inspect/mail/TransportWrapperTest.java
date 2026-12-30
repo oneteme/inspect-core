@@ -44,7 +44,7 @@ import org.usf.inspect.EventTrace;
 import org.usf.inspect.MailRequestSignal;
 import org.usf.inspect.MailRequestStage;
 import org.usf.inspect.MailRequestUpdate;
-import org.usf.inspect.MapSource;
+import org.usf.inspect.EntrySource;
 import org.usf.inspect.core.TestTraceHub;
 
 import com.icegreen.greenmail.util.GreenMail;
@@ -65,17 +65,9 @@ import jakarta.mail.internet.MimeMessage;
 @ExtendWith(TestTraceHub.class)
 class TransportWrapperTest {
 
-	private static String HOST = "localhost";  // greenMail.getSmtp().getBindTo() return 127.0.0.1
-	private static String PORT = "3025";
-	
-	private static GreenMail greenMail = getGreenMail();
+	private GreenMail greenMail = new GreenMail(new ServerSetup(0, null, ServerSetup.PROTOCOL_SMTP));
 	private static String USER = getProperty("user.name");
 	
-	static GreenMail getGreenMail() {
-		var setup = new ServerSetup(Integer.parseInt(PORT), HOST, ServerSetup.PROTOCOL_SMTP);
-		return new GreenMail(setup);
-	}
-
 	@BeforeEach
 	void setUp() {
 		greenMail.start();
@@ -96,10 +88,11 @@ class TransportWrapperTest {
 	}
 	
 	@ParameterizedTest
-	@MapSource({
-		"mail.smtp.host=myhost,status=" + CNX_UNKNOWN_HOST,
+	@EntrySource({
+//		"mail.transport.protocol=invalid,status=" + INT_ERROR, => no provider for invalid protocol
+		"mail.smtp.host=smtp.invalid,status=" + CNX_UNKNOWN_HOST,
 		"mail.smtp.port=125,status=" + CNX_REFUSED,
-		"mail.smtp.connectiontimeout=5,mail.smtp.host=192.0.2.1,status=" + CNX_TIMEOUT,
+		"mail.smtp.connectiontimeout=5,mail.smtp.host=192.0.2.1,status=" + CNX_TIMEOUT, //TEST-NET-1 block defined in RFC 5737
 		"mail.smtp.starttls.required=true,status=" + INT_ERROR,
 		"mail.smtp.ssl.enable=true,status=" + CNX_SSL_ERROR,
 		"mail.smtp.auth=true,status=" + APP_UNAUTHORIZED,
@@ -218,11 +211,11 @@ class TransportWrapperTest {
 		}
 	}
 	
-	static Properties initSmtpProperties(Map<String,Object> map) {
+	Properties initSmtpProperties(Map<String,Object> map) {
 		Properties props = new Properties();
-        props.put("mail.smtp.host", HOST);
-        props.put("mail.smtp.port", PORT);
-        props.putAll(map);
+        props.put("mail.smtp.host", greenMail.getSmtp().getBindTo());
+        props.put("mail.smtp.port", greenMail.getSmtp().getPort());
+        props.putAll(map); //may override host or port
 		return props;
 	}
 }

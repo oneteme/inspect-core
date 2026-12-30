@@ -17,7 +17,7 @@ import org.junit.jupiter.params.provider.ArgumentsSource;
 @Retention(RetentionPolicy.RUNTIME)
 @Documented
 @ArgumentsSource(MapArgumentsProvider.class)
-public @interface MapSource {
+public @interface EntrySource {
 	
 	String[] value() default {};
 	

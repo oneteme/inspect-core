@@ -132,65 +132,6 @@ public final class TraceAssertions {
 		}
 	}
 	
-	
-	
-	
-	
-	public static <T extends AbstractRemoteRequestSignal> T assertRequestSignal(String scheme, String host, int port, String user, Instant beforeStart, Class<T> type, EventTrace trace){
-  		var sgn = assertInstanceOf(type, trace);
-		assertRequestSignal(scheme, host, port, user, beforeStart, sgn);
-		return sgn;
-	}
-	
-	public static void assertRequestSignal(String scheme, String host, int port, String user, Instant beforeStart, AbstractRemoteRequestSignal signal){
-		assertNotNull(signal.getId());
-		assertNull(signal.getSessionId()); //no active session
-		assertTrue(signal.getStart().compareTo(beforeStart) >= 0);
-		assertEquals(currentThread().getName(), signal.getThreadName()); 
-		
-		assertEquals(scheme, signal.getProtocol());
-		assertEquals(host, signal.getHost());
-		assertEquals(port, signal.getPort());
-		assertEquals(user, signal.getUser());
-	}
-	
-	public static <T extends AbstractStage> T assertRequestStage(String action, String cmd, UUID reqId, int offset, StagePayload ps, Instant prvStageEnd, Class<T> type, EventTrace trace){
-		var stg = assertInstanceOf(type, trace);
-		assertRequestStage(action, cmd, reqId, offset, ps, prvStageEnd, stg);
-		return stg;
-	}
-	
-	public static void assertRequestStage(String action, String cmd, UUID reqId, int offset, StagePayload ps, Instant prvStageEnd, AbstractStage stage){
-		assertEquals(action, stage.getName());
-		assertTrue(stage.getStart().compareTo(prvStageEnd) >= 0);
-		assertTrue(stage.getEnd().compareTo(stage.getStart()) >= 0);
-		assertEquals(cmd, stage.getCommand());
-		assertEquals(reqId, stage.getRequestId());
-		assertEquals(offset, stage.getOrder());
-		if(isNull(ps)) {
-			assertNull(stage.getPayload());
-		}
-		else {
-			assertNotNull(stage.getPayload());
-			assertArrayEquals(ps.getArgs(), stage.getPayload().getArgs());
-			assertArrayEquals(ps.getCount(), stage.getPayload().getCount());
-		}
-	}
-	
-	public static <T extends AbstractRequestUpdate> T assertRequestUpdate(int status, UUID id, String command, Instant lastStageEnd, Instant afterEnd, Class<T> type, EventTrace trace){
-		var upd = assertInstanceOf(type, trace);
-		assertRequestUpdate(status, id, command, lastStageEnd, afterEnd, upd);
-		return upd;
-	}
-	
-	public static void assertRequestUpdate(int status, UUID id, String command, Instant lastStageEnd, Instant afterEnd, AbstractRequestUpdate update){
-		assertEquals(id, update.getId());
-		assertEquals(command, update.getCommand());
-		assertEquals(status, update.getStatus());
-		assertTrue(update.getEnd().compareTo(lastStageEnd) >= 0);
-		assertTrue(update.getEnd().compareTo(afterEnd) <= 0);
-	}
-	
 	public static void assertPerformance(int milli, List<EventTrace> trace) {
 		assertTrue(trace.size() >= 2);
 		var sgn = assertInstanceOf(TraceSignal.class, trace.get(0));
@@ -229,5 +170,66 @@ public final class TraceAssertions {
 		}
 		var upd = assertInstanceOf(AbstractRequestUpdate.class, trace.get(trace.size()-1));
 		System.out.println(" | +%2s".formatted(between(prv, upd.getEnd()).toMillis()) + "ms => " + upd);
+	}
+	
+	
+	@Deprecated
+	public static <T extends AbstractRemoteRequestSignal> T assertRequestSignal(String scheme, String host, int port, String user, Instant beforeStart, Class<T> type, EventTrace trace){
+  		var sgn = assertInstanceOf(type, trace);
+		assertRequestSignal(scheme, host, port, user, beforeStart, sgn);
+		return sgn;
+	}
+	
+	public static void assertRequestSignal(String scheme, String host, int port, String user, Instant beforeStart, AbstractRemoteRequestSignal signal){
+		assertNotNull(signal.getId());
+		assertNull(signal.getSessionId()); //no active session
+		assertTrue(signal.getStart().compareTo(beforeStart) >= 0);
+		assertEquals(currentThread().getName(), signal.getThreadName()); 
+		
+		assertEquals(scheme, signal.getProtocol());
+		assertEquals(host, signal.getHost());
+		assertEquals(port, signal.getPort());
+		assertEquals(user, signal.getUser());
+	}
+
+	@Deprecated
+	public static <T extends AbstractStage> T assertRequestStage(String action, String cmd, UUID reqId, int offset, StagePayload ps, Instant prvStageEnd, Class<T> type, EventTrace trace){
+		var stg = assertInstanceOf(type, trace);
+		assertRequestStage(action, cmd, reqId, offset, ps, prvStageEnd, stg);
+		return stg;
+	}
+
+	@Deprecated
+	public static void assertRequestStage(String action, String cmd, UUID reqId, int offset, StagePayload ps, Instant prvStageEnd, AbstractStage stage){
+		assertEquals(action, stage.getName());
+		assertTrue(stage.getStart().compareTo(prvStageEnd) >= 0);
+		assertTrue(stage.getEnd().compareTo(stage.getStart()) >= 0);
+		assertEquals(cmd, stage.getCommand());
+		assertEquals(reqId, stage.getRequestId());
+		assertEquals(offset, stage.getOrder());
+		if(isNull(ps)) {
+			assertNull(stage.getPayload());
+		}
+		else {
+			assertNotNull(stage.getPayload());
+			assertArrayEquals(ps.getArgs(), stage.getPayload().getArgs());
+			assertArrayEquals(ps.getCount(), stage.getPayload().getCount());
+		}
+	}
+
+	@Deprecated
+	public static <T extends AbstractRequestUpdate> T assertRequestUpdate(int status, UUID id, String command, Instant lastStageEnd, Instant afterEnd, Class<T> type, EventTrace trace){
+		var upd = assertInstanceOf(type, trace);
+		assertRequestUpdate(status, id, command, lastStageEnd, afterEnd, upd);
+		return upd;
+	}
+
+	@Deprecated
+	public static void assertRequestUpdate(int status, UUID id, String command, Instant lastStageEnd, Instant afterEnd, AbstractRequestUpdate update){
+		assertEquals(id, update.getId());
+		assertEquals(command, update.getCommand());
+		assertEquals(status, update.getStatus());
+		assertTrue(update.getEnd().compareTo(lastStageEnd) >= 0);
+		assertTrue(update.getEnd().compareTo(afterEnd) <= 0);
 	}
 }
