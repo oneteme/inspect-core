@@ -3,7 +3,6 @@ package org.usf.inspect.ldap;
 import static com.unboundid.ldap.listener.InMemoryListenerConfig.createLDAPConfig;
 import static java.time.Instant.now;
 import static java.util.Objects.isNull;
-import static java.util.Objects.nonNull;
 import static javax.naming.Context.INITIAL_CONTEXT_FACTORY;
 import static javax.naming.Context.PROVIDER_URL;
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
@@ -27,7 +26,6 @@ import static org.usf.inspect.core.TraceAssertions.assertRequestUpdate;
 import java.util.Hashtable;
 import java.util.List;
 
-import javax.naming.CommunicationException;
 import javax.naming.NamingException;
 import javax.naming.directory.InitialDirContext;
 
@@ -58,7 +56,6 @@ class DirContextWrapperTest {
 	private static final String HOST = "localhost";
 	
 	private final InMemoryDirectoryServer server = setup();
-	private final DirectoryConnectionLifecycleTracer listener = new DirectoryConnectionLifecycleTracer();
 	
     @BeforeEach
     void setUp() throws Exception {
@@ -133,7 +130,10 @@ class DirContextWrapperTest {
 		if(isNull(host)) {
 			host = HOST;
 		}
-		return scheme + "://" + host +  ":" + (nonNull(port) ? port : server.getListenPort()) + "/";
+		if(isNull(port)) {
+			port = server.getListenPort();
+		}
+		return scheme + "://" + host +  ":" + port + "/";
 	}
     
     DirContextWrapper buildDirContext(String url) throws NamingException {
@@ -143,7 +143,7 @@ class DirContextWrapperTest {
 //        env.put(SECURITY_AUTHENTICATION, "simple");
 //        env.put(Context.SECURITY_PRINCIPAL, ADMIN_DN);
 //        env.put(Context.SECURITY_CREDENTIALS, PASSWORD);
-        return new DirContextWrapper(listener, ()-> new InitialDirContext(env));
+        return new DirContextWrapper(()-> new InitialDirContext(env));
     }
     
     static InMemoryDirectoryServer setup() {
